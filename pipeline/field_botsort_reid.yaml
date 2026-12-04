@@ -1,0 +1,15 @@
+﻿# BoT-SORT tuned for field sports filmed from a fixed 360 camera.
+# Off-field people are already filtered out, so lost tracks can be kept alive much longer
+# without them being stolen by spectators.
+tracker_type: botsort
+track_high_thresh: 0.25   # first-association confidence
+track_low_thresh: 0.1     # second association (occluded / distant players)
+new_track_thresh: 0.4     # higher than default: don't spawn new ids from flickery detections
+track_buffer: 120         # frames a lost track survives (5 s at 24 fps; default 30)
+match_thresh: 0.8
+fuse_score: True
+gmc_method: none          # camera is static; global motion compensation only adds noise
+proximity_thresh: 0.5
+appearance_thresh: 0.8
+with_reid: True
+model: auto

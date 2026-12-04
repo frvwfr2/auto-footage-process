@@ -1,0 +1,28 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Footage, renders and analysis output (large, and shows real people)
+output/
+*.insv
+*.insp
+*.mp4
+*.mov
+*.lrv
+
+# Model weights (Ultralytics downloads yolo11m.pt on first use)
+*.pt
+
+# Local tools: ffmpeg and the Insta360 Media SDK (obtained separately, not redistributed)
+tools/
+
+# Credentials (YouTube OAuth client and token normally live in %APPDATA%, but never commit them)
+client_secret*.json
+*token*.json
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

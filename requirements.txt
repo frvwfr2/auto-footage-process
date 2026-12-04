@@ -1,0 +1,8 @@
+ultralytics
+lap
+opencv-python
+pandas
+scipy
+open_clip_torch
+google-api-python-client
+google-auth-oauthlib
