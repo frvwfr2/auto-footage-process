@@ -213,17 +213,29 @@ captains marked `(captain)`; players are sorted by last name with the captain fi
 the shirt colours measured for the scoreboard when the team names match (`White`, `Dark`):
 
 ```
+Title: Spring League Final
 White: Pat Rivera (captain), Sam Ortiz, Alex Chen
 Dark: Jordan Lee (captain), Casey Brooks, Riley Adams
 ```
+
+The `Title:` line is optional (default "Ultimate YYYY-MM-DD").
 
 ```powershell
 python add_roster.py ..\output\game_<stamp>\game_<stamp>.mp4 --roster roster.txt             # writes game_<stamp>_roster.mp4
 python add_roster.py ..\output\game_<stamp>\game_<stamp>.mp4 --roster roster.txt --in-place  # replaces the video
 ```
 
-`--seconds`, `--title` and `--png card.png` (save the card image to check it) are optional. Do this before
-uploading; the roster file holds people's names, so keep it out of the repo (`output\` is git-ignored).
+`--seconds`, `--title` and `--png card.png` (save the card image to check it) are optional. The roster file
+holds people's names, so keep it out of the repo (`output\` is git-ignored).
+
+Or let `process_games.py` (or `process_day.py`) do it: `--roster <file>` writes `game_<stamp>_roster.mp4` next to
+the plain video after the join, and `--upload` then uploads the roster version. `--upload-plain` also uploads the
+version without names, under the default "Ultimate YYYY-MM-DD HH:MM" title; `--title` sets the roster version's:
+
+```powershell
+python process_games.py E:\DCIM\Camera01 --date 20261208 --roster ..\output\game_20261208_124021\roster.txt `
+    --upload --upload-plain --title "Spring League Final"
+```
 
 ---
 

@@ -94,8 +94,15 @@ def main():
                    help="scoreboard next to the clock, worked out from the lineups (game_score.py)")
     p.add_argument("--final", default=None, help='known final score for points no one could be given, '
                                                  'e.g. "White=8,Dark=7"')
+    p.add_argument("--roster", default=None,
+                   help="roster file (see add_roster.py): also write <out>_roster.mp4 with a title + roster card "
+                        "in front; with --upload, that version is the one uploaded")
     p.add_argument("--upload", action="store_true", help="upload the final video to YouTube")
+    p.add_argument("--upload-plain", action="store_true",
+                   help="with --roster --upload: also upload the version without the roster card (--plain-title)")
     p.add_argument("--title", default=None, help="YouTube title (default: 'Ultimate <date from file names>')")
+    p.add_argument("--plain-title", default=None, help="YouTube title of the --upload-plain video "
+                                                       "(default: 'Ultimate <date from file names>')")
     p.add_argument("--description", default="")
     p.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
     p.add_argument("--cleanup", action="store_true",
@@ -156,16 +163,30 @@ def main():
                     "-i", lst, "-c", "copy", out], check=True)
     print(f"\nwrote {out} from {len(parts)} recordings")
 
+    final = out
+    if a.roster:  # a separate copy, so the version without names stays available
+        final = os.path.splitext(out)[0] + "_roster.mp4"
+        run("add_roster.py", out, "--roster", a.roster, "--out", final)
+
+    uploads = []
     if a.upload:
         from youtube_upload import upload
         date = next((t for t in bases[0].split("_") if t.isdigit() and len(t) == 8), "")
-        title = a.title or f"Ultimate {date[:4]}-{date[4:6]}-{date[6:]}".strip(" -")
-        print(f"uploading to YouTube as '{title}' ({a.privacy}) ...", flush=True)
-        vid = upload(out, title, a.description, a.privacy)  # raises (and skips cleanup) if it fails
-        print(f"uploaded: https://youtu.be/{vid}")
+        default_title = f"Ultimate {date[:4]}-{date[4:6]}-{date[6:]}".strip(" -")
+        todo = [(final, a.title or default_title)]
+        if a.roster and a.upload_plain:
+            todo.append((out, a.plain_title or default_title))
+        for path, title in todo:
+            print(f"uploading {os.path.basename(path)} to YouTube as '{title}' ({a.privacy}) ...", flush=True)
+            vid = upload(path, title, a.description, a.privacy)  # raises (and skips cleanup) if it fails
+            print(f"uploaded: https://youtu.be/{vid}")
+            uploads.append(path)
     if a.cleanup:
-        freed = cleanup(a.work, bases, a.fps,
-                        delete_video=out if (a.upload and a.delete_video_after_upload) else None)
+        freed = cleanup(a.work, bases, a.fps)
+        if a.delete_video_after_upload:
+            for path in uploads:
+                freed += os.path.getsize(path)
+                os.remove(path)
         print(f"cleanup: freed {freed / 1e9:.1f} GB in {a.work}")
 
 

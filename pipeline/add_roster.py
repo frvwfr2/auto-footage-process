@@ -4,8 +4,10 @@ Only the card is encoded (a few seconds of video matching the game video's forma
 front of the video by stream copy, so the game itself is not re-encoded.
 
 The roster is a text file, one line per team, as "Team: name, name, ...". Mark captains with "(captain)" or
-"(c)". Players are sorted by last name, captains first:
+"(c)". Players are sorted by last name, captains first. An optional "Title:" line sets the card's title
+(default "Ultimate YYYY-MM-DD" from the file name; --title overrides both):
 
+    Title: Spring League Final
     White: Sam Ortiz, Alex Chen, Pat Rivera (captain), Morgan Hale
     Dark: Jordan Lee (captain), Casey Brooks, Riley Adams
 
@@ -33,7 +35,8 @@ FONT_DIRS = [os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"), "/u
 
 
 def read_roster(path):
-    teams = []
+    """Returns (title or None, [(team, [(player, is_captain), ...]), ...])."""
+    title, teams = None, []
     with open(path, encoding="utf-8") as f:
         for line in f:
             if not line.strip() or line.lstrip().startswith("#"):
@@ -41,6 +44,9 @@ def read_roster(path):
             if ":" not in line:
                 sys.exit(f"roster line without 'Team:' prefix: {line.strip()}")
             team, names = line.split(":", 1)
+            if team.strip().lower() == "title":
+                title = names.strip()
+                continue
             players = []
             for n in names.split(","):
                 n = n.strip()
@@ -51,7 +57,7 @@ def read_roster(path):
             teams.append((team.strip(), players))
     if not teams:
         sys.exit(f"no teams in {path}")
-    return teams
+    return title, teams
 
 
 def team_colours(teams, score_path):
@@ -143,10 +149,10 @@ def main():
     a = p.parse_args()
 
     stem = os.path.splitext(a.video)[0]
-    teams = read_roster(a.roster)
+    file_title, teams = read_roster(a.roster)
     colours = team_colours(teams, a.score or stem + "_score.json")
     m = re.search(r"(\d{4})(\d{2})(\d{2})_\d{6}", os.path.basename(a.video))
-    title = a.title or ("Ultimate " + "-".join(m.groups()) if m else "Ultimate")
+    title = a.title or file_title or ("Ultimate " + "-".join(m.groups()) if m else "Ultimate")
 
     ffmpeg = find_ffmpeg()
     v, au = probe(ffmpeg, a.video)

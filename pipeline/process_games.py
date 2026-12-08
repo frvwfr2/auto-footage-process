@@ -144,7 +144,15 @@ def main():
     p.add_argument("--score", action=argparse.BooleanOptionalAction, default=True,
                    help="scoreboard next to the clock (game_score.py)")
     p.add_argument("--final", default=None, help='known final score (with --games: one game), e.g. "White=8,Dark=7"')
+    p.add_argument("--roster", default=None,
+                   help="roster file (with --games: one game; see add_roster.py): also make game_<stamp>_roster.mp4 "
+                        "with a title + roster card in front, which --upload then uploads")
     p.add_argument("--upload", action="store_true")
+    p.add_argument("--upload-plain", action="store_true",
+                   help="with --roster --upload: also upload the version without the roster card")
+    p.add_argument("--title", default=None,
+                   help="YouTube title of the uploaded video (default 'Ultimate YYYY-MM-DD HH:MM'; with "
+                        "--upload-plain, the plain copy keeps the default)")
     p.add_argument("--privacy", choices=["private", "unlisted", "public"], default="private")
     p.add_argument("--cleanup", action="store_true", help="delete the bulky intermediates after each game")
     p.add_argument("--dry-run", action="store_true", help="only list the games that would be processed")
@@ -176,8 +184,12 @@ def main():
             margin = f"--far-margin {a.far_margin}"
             cmd = [os.path.join(a.folder, f"VID_{stamp}_*.insv"), "--work", work, "--out", f"game_{stamp}.mp4",
                    "--sdk", "--fps", a.fps, f"--render-args={a.render_args} {margin}",
-                   f"--find-play-args={a.find_play_args} {margin}", "--title", title, "--privacy", a.privacy,
-                   "--clock", a.clock]
+                   f"--find-play-args={a.find_play_args} {margin}", "--title", a.title or title,
+                   "--plain-title", title, "--privacy", a.privacy, "--clock", a.clock]
+            if a.roster:
+                cmd += ["--roster", os.path.abspath(a.roster)]
+            if a.upload_plain:
+                cmd.append("--upload-plain")
             if a.pulls:
                 cmd += ["--pulls", a.pulls]
             if not a.score:
