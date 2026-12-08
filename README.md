@@ -205,6 +205,26 @@ After a run, look in `output\game_<stamp>\` at:
 
 Video titles are "Ultimate YYYY-MM-DD HH:MM"; `process_day.py --title` sets your own.
 
+### Roster card at the start
+
+`add_roster.py` puts an 8-second card listing both teams in front of a finished video. Only the card is
+encoded and the game is joined by stream copy, so it takes seconds. Write a text file, one line per team,
+captains marked `(captain)`; players are sorted by last name with the captain first, and the team headers take
+the shirt colours measured for the scoreboard when the team names match (`White`, `Dark`):
+
+```
+White: Pat Rivera (captain), Sam Ortiz, Alex Chen
+Dark: Jordan Lee (captain), Casey Brooks, Riley Adams
+```
+
+```powershell
+python add_roster.py ..\output\game_<stamp>\game_<stamp>.mp4 --roster roster.txt             # writes game_<stamp>_roster.mp4
+python add_roster.py ..\output\game_<stamp>\game_<stamp>.mp4 --roster roster.txt --in-place  # replaces the video
+```
+
+`--seconds`, `--title` and `--png card.png` (save the card image to check it) are optional. Do this before
+uploading; the roster file holds people's names, so keep it out of the repo (`output\` is git-ignored).
+
 ---
 
 ## Reference
