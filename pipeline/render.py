@@ -65,9 +65,10 @@ def camera_targets(dets, t0, t1, L, W, a, sideline=None):
             if len(close):
                 sx, syaw, spitch = sideline
                 next_to = (sx >= close.field_x.min() - 5) & (sx <= close.field_x.max() + 5)
+                # Only reach down to it: widening sideways to the stretch's ends would, for a player close to
+                # the camera, add tens of degrees (5 m of sideline at 5 m away spans ~50 deg).
                 if next_to.any():
-                    pb = min(pb, spitch[next_to].min())
-                    yl, yr = min(yl, syaw[next_to].min()), max(yr, syaw[next_to].max())
+                    pb = min(pb, spitch[next_to & (syaw >= yl) & (syaw <= yr)].min(initial=pb))
         rows.append((t, yl, yr, np.percentile(w.pitch_top, 98), pb))
     g = pd.DataFrame(rows, columns=["t", "yl", "yr", "pt", "pb"]).set_index("t")
     g = g.interpolate(limit_direction="both")
