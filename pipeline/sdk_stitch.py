@@ -2,7 +2,7 @@
 
 Optical-flow stitching (no visible seam), FlowState (gyro) stabilisation and direction lock, so the
 horizon is level and the heading fixed. The SDK can't trim, so it always processes the whole file
-(~1.3x real time at 6912x3456 on an RTX 5070; ~0.45 GB per minute at 60 Mbps).
+(~1.3x real time at 6912x3456 on an RTX 5070; ~0.9 GB per minute at the default 120 Mbps).
 Later steps use the output with --input-format equirect.
 
     python sdk_stitch.py F:\\DCIM\\Camera01\\VID_xxx.insv ..\\output\\day\\VID_xxx_sdk.mp4
@@ -32,7 +32,9 @@ def main():
     p.add_argument("--sdk", default=find_sdk(),
                    help="path to MediaSDKTest.exe (default: $INSTA360_SDK, else found under the repo's tools/)")
     p.add_argument("--size", default="6912x3456", help="equirectangular output size (2:1)")
-    p.add_argument("--bitrate", type=int, default=60_000_000, help="bits per second")
+    # 120 Mbps: Insta360 recommends 80-142 Mbps for 8K; every later step re-encodes from this stitch, so
+    # compression lost here can't be recovered. ~0.9 GB per minute of footage.
+    p.add_argument("--bitrate", type=int, default=120_000_000, help="bits per second")
     p.add_argument("--no-flowstate", action="store_true", help="skip gyro stabilisation / levelling")
     a = p.parse_args()
     if not a.sdk or not os.path.isfile(a.sdk):

@@ -36,7 +36,7 @@ calibration preview images after each run (see [Checking the results](#checking-
 | Python 3.12 or newer | The pipeline | Developed with 3.14 |
 | ffmpeg (full build with NVENC) | Cutting, reprojecting and encoding video | See step 3 below |
 | Insta360 Media SDK for Windows | Seamless stitching of `.insv` files | Free, but you have to apply for it (step 4) |
-| Disk space | Intermediate stitches are ~0.45 GB per minute of footage | A 90-minute game needs ~40–50 GB while it runs; `--cleanup` deletes it afterwards |
+| Disk space | Intermediate stitches are ~0.9 GB per minute of footage, renders ~0.45 GB per minute of play | A 90-minute game needs ~100–130 GB while it runs; `--cleanup` deletes most of it afterwards |
 | Google Cloud project (optional) | YouTube upload | Step 6 |
 
 ## Installation
@@ -333,6 +333,8 @@ python render.py ..\output\20261015\VID_x_sdk.mp4 ..\output\20261015\VID_x_1fps_
     above the players), `--max-depression` (never frame lower than this below the horizon), `--min-fov`/`--max-fov`.
   - Output is 4K (3840×2160) by default: a typical shot spans more of the stitch than 1080p holds, and YouTube
     streams 4K uploads at a higher bitrate. `--width 1920 --height 1080` renders faster and much smaller.
+  - Frame rate follows the source (29.97 fps for Insta360 8K) so no motion is dropped; `--fps 24` renders
+    faster and smaller. H.264 High profile at `--cq 20` (≈ 60 Mbps at 4K; lower = better and bigger).
   - `--max-seconds 20` renders just the start of each segment for quick previews.
   - `--clock <game_clock.json>` burns in the game clock (subtitle overlay; offset looked up by recording name).
 
@@ -397,10 +399,13 @@ recording (it can't trim) to an equirectangular mp4. The command it runs is equi
 
 ```powershell
 MediaSDKTest.exe -inputs VID_xxx.insv -output out.mp4 -stitch_type optflow -output_size 6912x3456 `
-    -bitrate 60000000 -enable_flowstate -enable_directionlock -enable_h265_encoder
+    -bitrate 120000000 -enable_flowstate -enable_directionlock -enable_h265_encoder
 ```
 
-On an RTX 5070: 1.3x real time at 6912x3456 / 60 Mbps HEVC (≈ 0.45 GB/min). Optical-flow stitching has no
+On an RTX 5070: 1.3x real time at 6912x3456 HEVC. The default 120 Mbps (≈ 0.9 GB/min; `--bitrate` to change)
+is within Insta360's recommended 80–142 Mbps for 8K: every later step re-encodes from this stitch, so detail
+lost here can't be recovered. 6912 px across 360° already matches the lenses' own detail (~19 px/degree), so a
+larger `-output_size` adds file size, not detail. Optical-flow stitching has no
 visible seam, and FlowState + direction lock keep the horizon level and the heading fixed (this also corrects
 a tilted camera). Run `MediaSDKTest.exe -help` for its other options.
 

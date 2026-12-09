@@ -16,6 +16,7 @@ import argparse
 import json
 import os
 import subprocess
+from fractions import Fraction
 
 import numpy as np
 import pandas as pd
@@ -23,6 +24,14 @@ import pandas as pd
 from detect import add_field_coords
 from geometry import FieldMap
 from stitch import find_ffmpeg
+
+
+def source_rate(ffmpeg, path):
+    """The source's video frame rate as ffprobe gives it, e.g. '30000/1001'."""
+    ffprobe = os.path.join(os.path.dirname(ffmpeg), "ffprobe" + os.path.splitext(ffmpeg)[1])
+    r = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=r_frame_rate",
+                        "-of", "default=nw=1:nk=1", path], capture_output=True, text=True, check=True)
+    return r.stdout.strip()
 
 
 def near_sideline(calib_path, L, n=201):
@@ -322,7 +331,8 @@ def main():
     # YouTube streams 4K uploads at a much higher bitrate. --width 1920 --height 1080 renders faster.
     p.add_argument("--width", type=int, default=3840)
     p.add_argument("--height", type=int, default=2160)
-    p.add_argument("--fps", type=float, default=24)
+    p.add_argument("--fps", default=None,
+                   help="output frame rate, e.g. 24 or 30000/1001 (default: the source's, 29.97 for Insta360 8K)")
     p.add_argument("--sideline-band", type=float, default=0.5,
                    help="metres inside the near sideline ignored (subs and bags stand 0.5-2 m outside it)")
     p.add_argument("--far-margin", type=float, default=8.0, help="metres beyond the far sideline still framed")
@@ -349,7 +359,7 @@ def main():
                         "of a camera ~4 m behind it is ~50 deg down)")
     p.add_argument("--max-seconds", type=float, default=None, help="render only the first N s of each segment (previews)")
     p.add_argument("--segments", default=None, help="comma-separated segment indices to render (default all)")
-    p.add_argument("--cq", type=int, default=23)
+    p.add_argument("--cq", type=int, default=20, help="NVENC constant quality (lower = better, bigger)")
     p.add_argument("--cmd-every", type=int, default=1,
                    help="update the camera every N frames (2-3 renders faster; pans get slightly steppy)")
     p.add_argument("--show-sideline", action=argparse.BooleanOptionalAction, default=True,
@@ -359,6 +369,10 @@ def main():
     p.add_argument("--clock-offset", type=float, default=None,
                    help="start of this recording in the clock's time (default: looked up by the source's name)")
     a = p.parse_args()
+    ffmpeg = find_ffmpeg()
+    # Keep the exact rate as text for ffmpeg (30000/1001) and as a number for the camera path.
+    rate = a.fps or source_rate(ffmpeg, a.source)
+    a.fps = float(Fraction(rate))
 
     with open(a.calib) as f:
         calib = json.load(f)
@@ -367,10 +381,10 @@ def main():
     geom = calib["geometry"]
     yaw_offset = geom.get("yaw", 180)
     if geom.get("input", "dfisheye") == "dfisheye":
-        src = f"[0:v:0][0:v:1]hstack,fps={a.fps}"
+        src = f"[0:v:0][0:v:1]hstack,fps={rate}"
         v360_in = f"dfisheye:cylindrical:ih_fov={geom.get('fov', 200)}:iv_fov={geom.get('fov', 200)}"
     else:
-        src = f"[0:v:0]fps={a.fps}"
+        src = f"[0:v:0]fps={rate}"
         v360_in = "e:cylindrical"
     with open(a.segments_json) as f:
         segs = json.load(f)
@@ -380,7 +394,6 @@ def main():
     aspect = a.height / a.width
     out_dir = os.path.splitext(a.out)[0] + "_segments"
     os.makedirs(out_dir, exist_ok=True)
-    ffmpeg = find_ffmpeg()
     which = range(len(segs)) if not a.segments else [int(s) for s in a.segments.split(",")]
     clock = None
     if a.clock:
@@ -423,7 +436,8 @@ def main():
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-stats", "-y", "-hwaccel", "cuda",
                "-ss", f"{t0:.3f}", "-t", f"{t1 - t0:.3f}", "-i", os.path.abspath(a.source),
                "-filter_complex", flt, "-map", "[out]", "-map", "0:a?",
-               "-c:v", "h264_nvenc", "-preset", "p5", "-cq", str(a.cq), "-c:a", "aac", "-b:a", "160k", part]
+               "-c:v", "h264_nvenc", "-preset", "p5", "-profile:v", "high", "-cq", str(a.cq),
+               "-c:a", "aac", "-b:a", "160k", part]
         print(f"segment {i}: {t0:.1f}-{t1:.1f} s, fov {cam.hfov.min():.0f}-{cam.hfov.max():.0f} deg, "
               f"{n_cmd} camera updates", flush=True)
         subprocess.run(cmd, check=True, cwd=out_dir)  # cwd: sendcmd paths can't contain Windows drive colons
