@@ -10,10 +10,16 @@ around 2.5 m/s, play always has someone sprinting; lineups are near standstill.
 The per-frame decision is smoothed, short gaps are bridged, short segments dropped, and each
 segment is padded so the pull and the score aren't clipped.
 
+With --clock (game_clock.py's JSON, so a second pass once the pulls are known), short bursts of "play"
+in the break before a pull are ignored: subs running on and the receiving team jogging to its end look like
+play for a few seconds and would otherwise bridge the whole break into the video.
+
 Writes <dets>_segments.json [{start, end}] (seconds in the recording) and <dets>_timeline.png.
 """
 import argparse
 import json
+import os
+import re
 
 import numpy as np
 import pandas as pd
@@ -49,6 +55,48 @@ def frame_features(dets, L, W, inset, far_margin, fps, max_speed=10.0, lag_s=1.0
             p90[f] = np.percentile(m, 90) * fps / lag
     t = np.arange(n_frames) / fps + dets.time_s.min() - dets.frame.min() / fps
     return pd.DataFrame({"t": t, "n": n, "speed": speed, "p90": p90})
+
+
+def runs_of(flag):
+    """[(first index, end index)) of each run of True."""
+    out, s = [], None
+    for i, on in enumerate(flag):
+        if on and s is None:
+            s = i
+        if not on and s is not None:
+            out.append((s, i))
+            s = None
+    if s is not None:
+        out.append((s, len(flag)))
+    return out
+
+
+def drop_prepull_bursts(flag, t, pulls, burst_s):
+    """Clear runs of play shorter than burst_s when a pull comes between them and the next longer run: they
+    are in the break before that pull. A short run inside a point (no pull before the next play) is kept."""
+    flag = flag.copy()
+    rs = runs_of(flag)
+    dropped = 0
+    for k, (a, b) in enumerate(rs):
+        if t[b - 1] - t[a] + 1 >= burst_s:
+            continue
+        nxt = next((t[c] for c, d in rs[k + 1:] if t[d - 1] - t[c] + 1 >= burst_s), np.inf)
+        if any(t[b - 1] < p <= nxt + 5 for p in pulls):
+            flag[a:b] = False
+            dropped += 1
+    return flag, dropped
+
+
+def clock_pulls(clock_path, dets_csv):
+    """Pull times in this recording's own seconds, from game_clock.py's JSON."""
+    with open(clock_path) as f:
+        clock = json.load(f)
+    name = re.sub(r"_\d+fps_dets\.csv$", "", os.path.basename(dets_csv))
+    off = clock.get("chunks", {}).get(name)
+    if off is None:
+        return []
+    pulls = set(clock.get("pulls_seen", [])) | {h["pull"] for h in clock.get("halves", []) if h.get("pull")}
+    return sorted(p - off for p in pulls)
 
 
 def to_segments(flag, t, min_gap, min_len, pad, t_end, pull_gap=0.0):
@@ -121,6 +169,10 @@ def main():
                    help="a short sprint burst (the pull) joins play that starts within this many seconds")
     p.add_argument("--pad-before-s", type=float, default=8.0)
     p.add_argument("--pad-after-s", type=float, default=5.0)
+    p.add_argument("--clock", default=None,
+                   help="game_clock.py's JSON: ignore short bursts of play in the break before each pull")
+    p.add_argument("--burst-s", type=float, default=10.0,
+                   help="with --clock: runs of play shorter than this before a pull are subs/jogging, not play")
     a = p.parse_args()
 
     with open(a.calib) as f:
@@ -155,6 +207,10 @@ def main():
     for i in range(len(feat) - 2, -1, -1):
         if play[i + 1] and not play[i] and crowd_ok[i] and p90[i] >= a.min_sprint:
             play[i] = True
+    if a.clock:
+        pulls = clock_pulls(a.clock, a.dets_csv)
+        play, dropped = drop_prepull_bursts(play, feat.t.values, pulls, a.burst_s)
+        print(f"{len(pulls)} pulls from the clock: ignored {dropped} short bursts in breaks before a pull")
     feat["play"] = play
 
     segs = to_segments(feat.play.values, feat.t.values, a.min_gap_s, a.min_len_s,

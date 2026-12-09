@@ -139,6 +139,14 @@ def main():
                 run("game_score.py", a.sources, "--work", a.work, "--clock", clock, "--out", score,
                     "--fps", a.fps, *extra)
             clock_args += ["--score", score]
+        # Second pass now that the pulls are known: short bursts of running in the break before a pull (subs,
+        # the receiving team jogging to its end) no longer bridge the break into the video. Segments older than
+        # the clock haven't had this pass yet.
+        for stem in stems:
+            segs = stem + "_dets_segments.json"
+            if os.path.getmtime(segs) < os.path.getmtime(clock):
+                run("find_play.py", stem + "_dets.csv", "--calib", stem + ".calib.json", "--clock", clock,
+                    *a.find_play_args.split())
 
     for src, base, stem in zip(sources, bases, stems):
         segs = stem + "_dets_segments.json"

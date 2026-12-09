@@ -316,8 +316,14 @@ python render.py ..\output\20261015\VID_x_sdk.mp4 ..\output\20261015\VID_x_1fps_
   the far sideline) and someone sprinting: the 90th-percentile speed must reach 54% of the recording's own
   fast-moment speed to start play and stay above 46% to continue (`--start-frac`/`--min-frac`; relative so a
   calibration that's off in scale doesn't break it; `--start-sprint`/`--min-sprint` set absolute m/s). A short
-  sprint burst (the pull) joins play starting within `--pull-gap-s 30`. Pauses < 15 s bridged, segments < 20 s
-  dropped, padded 8 s before / 5 s after. Writes `_segments.json` and a `_timeline.png` to check against.
+  sprint burst (the pull) joins play starting within `--pull-gap-s 30`. Pauses < 50 s bridged (`--min-gap-s`;
+  stoppages inside a point last up to ~45 s), segments < 20 s dropped, padded 8 s before / 5 s after
+  (`--pad-before-s`/`--pad-after-s`). Writes `_segments.json` and a `_timeline.png` to check against.
+  Once the game clock has found the pulls, `process_day.py` runs it again with `--clock`: runs of "play"
+  shorter than 10 s (`--burst-s`) with a pull between them and the next real play are ignored. These are subs
+  running on and the receiving team jogging to its end, which would otherwise bridge the whole break into the
+  video; short runs inside a point (no pull before the next play) are kept. Pass any of these through
+  `process_games.py --find-play-args "..."`.
 - **Virtual camera** (`render.py`): renders with ffmpeg v360 (cylindrical, level camera + off-axis shift, so
   the horizon stays straight). Frames the players inside the field, ignoring a 0.5 m band inside the near
   sideline (`--sideline-band`; subs stand just outside it) and anyone who flickers in for < 2 s. The stretch of
