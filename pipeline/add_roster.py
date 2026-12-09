@@ -129,7 +129,8 @@ def probe(ffmpeg, path):
     ffprobe = os.path.join(os.path.dirname(ffmpeg), "ffprobe" + os.path.splitext(ffmpeg)[1])
     r = subprocess.run([ffprobe, "-v", "error", "-show_entries",
                         "stream=codec_type,codec_name,profile,width,height,pix_fmt,r_frame_rate,time_base,"
-                        "sample_rate,channels", "-of", "json", path], capture_output=True, text=True, check=True)
+                        "sample_rate,channels,color_space,color_transfer,color_primaries", "-of", "json", path],
+                       capture_output=True, text=True, check=True)
     streams = json.loads(r.stdout)["streams"]
     v = next(s for s in streams if s["codec_type"] == "video")
     a = next((s for s in streams if s["codec_type"] == "audio"), None)
@@ -183,6 +184,11 @@ def main():
             "-video_track_timescale", v["time_base"].split("/")[1]]
     if full_range:
         cmd += ["-color_range", "pc"]
+    # Same colour description as the game: a change of it mid-stream makes decoders reconfigure at the join.
+    for key, opt in (("color_primaries", "-color_primaries"), ("color_transfer", "-color_trc"),
+                     ("color_space", "-colorspace")):
+        if v.get(key) and v[key] != "unknown":
+            cmd += [opt, v[key]]
     if au:
         cmd += ["-c:a", "aac", "-b:a", "160k", "-shortest"]
     subprocess.run(cmd + [card_mp4], check=True)
