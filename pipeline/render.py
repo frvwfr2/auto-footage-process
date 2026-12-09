@@ -35,15 +35,19 @@ def source_rate(ffmpeg, path):
 
 
 def near_sideline(calib_path, L, n=201):
-    """Panorama yaw and pitch (degrees) of points along the near sideline."""
+    """Field x (m), panorama yaw and pitch (degrees) of points along the near sideline."""
     fm = FieldMap.load(calib_path)
-    yaw, pitch = fm.geo.pixel_to_angles(*fm.field_to_pixel(np.linspace(0, L, n), np.zeros(n)))
-    return np.degrees(yaw), np.degrees(pitch)
+    x = np.linspace(0, L, n)
+    yaw, pitch = fm.geo.pixel_to_angles(*fm.field_to_pixel(x, np.zeros(n)))
+    return x, np.degrees(yaw), np.degrees(pitch)
 
 
 def camera_targets(dets, t0, t1, L, W, a, sideline=None):
     """Per analysis frame in [t0, t1]: yaw centre, pitch centre, required h_fov (panorama degrees).
-    With sideline (near_sideline), the part of the near sideline below the players is kept in frame too."""
+    With sideline (near_sideline): when players are within --sideline-near m of the near sideline, the stretch
+    of sideline next to them is kept in frame too (sideline catches, out-of-bounds calls). Only then: the near
+    sideline is steeply below the camera, and keeping it in frame while play is at the far end or a far corner
+    makes the shot 2-3x wider than the players need."""
     d = dets[(dets.time_s >= t0 - a.pool_s) & (dets.time_s <= t1 + a.pool_s)]
     # Ignore the near sideline band (subs, spectators); allow a margin past the far sideline, where
     # positions are least accurate (see find_play.py --far-margin).
@@ -57,9 +61,13 @@ def camera_targets(dets, t0, t1, L, W, a, sideline=None):
             continue
         yl, yr, pb = np.percentile(w.yaw_l, 2), np.percentile(w.yaw_r, 98), np.percentile(w.pitch_bot, 2)
         if sideline is not None:
-            below = (sideline[0] >= yl) & (sideline[0] <= yr)
-            if below.any():
-                pb = min(pb, sideline[1][below].min())
+            close = w[w.field_y <= a.sideline_near]
+            if len(close):
+                sx, syaw, spitch = sideline
+                next_to = (sx >= close.field_x.min() - 5) & (sx <= close.field_x.max() + 5)
+                if next_to.any():
+                    pb = min(pb, spitch[next_to].min())
+                    yl, yr = min(yl, syaw[next_to].min()), max(yr, syaw[next_to].max())
         rows.append((t, yl, yr, np.percentile(w.pitch_top, 98), pb))
     g = pd.DataFrame(rows, columns=["t", "yl", "yr", "pt", "pb"]).set_index("t")
     g = g.interpolate(limit_direction="both")
@@ -363,7 +371,9 @@ def main():
     p.add_argument("--cmd-every", type=int, default=1,
                    help="update the camera every N frames (2-3 renders faster; pans get slightly steppy)")
     p.add_argument("--show-sideline", action=argparse.BooleanOptionalAction, default=True,
-                   help="keep the near sideline below the players in frame (down to --max-depression)")
+                   help="keep the near sideline next to players near it in frame (down to --max-depression)")
+    p.add_argument("--sideline-near", type=float, default=5.0,
+                   help="with --show-sideline: players within this many metres of the near sideline bring it in frame")
     p.add_argument("--clock", default=None, help="game_clock.py's JSON: burn in the game clock")
     p.add_argument("--score", default=None, help="game_score.py's JSON: the score, on the clock's row")
     p.add_argument("--clock-offset", type=float, default=None,

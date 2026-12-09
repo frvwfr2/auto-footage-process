@@ -326,10 +326,11 @@ python render.py ..\output\20261015\VID_x_sdk.mp4 ..\output\20261015\VID_x_1fps_
   `process_games.py --find-play-args "..."`.
 - **Virtual camera** (`render.py`): renders with ffmpeg v360 (cylindrical, level camera + off-axis shift, so
   the horizon stays straight). Frames the players inside the field, ignoring a 0.5 m band inside the near
-  sideline (`--sideline-band`; subs stand just outside it) and anyone who flickers in for < 2 s. The stretch of
-  near sideline below the players is kept in frame too (`--no-show-sideline` to frame only the players), down
-  to 50° below the horizon (`--max-depression`): enough for the sideline right in front of a camera ~4 m
-  behind it.
+  sideline (`--sideline-band`; subs stand just outside it) and anyone who flickers in for < 2 s. When players
+  are within 5 m of the near sideline (`--sideline-near`), the stretch of sideline next to them is kept in
+  frame too, for sideline catches and out-of-bounds calls (`--no-show-sideline` to frame only the players),
+  down to 50° below the horizon (`--max-depression`). Only then: the near sideline is steeply below the
+  camera, and keeping it in frame while play is at the far end made shots 2–3× wider than the players need.
   - `--camera shots` (default): holds a framing and snaps to the next. Planned offline over the whole segment
     by dynamic programming: each shot covers every player for its whole duration, cost = width × time +
     `--cut-penalty` per move (default 400; higher = fewer moves). `--min-shot-s 4`, `--max-shot-s 30`,
