@@ -442,3 +442,14 @@ analysis files (calibrations are useful as `--reference` for the next game at th
 ### Ideas / next steps
 
 - Disc detection (needs a custom-trained small-object model), then throws / catches / turnovers.
+
+## License
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md). You're free to use, change and share this tool for any
+noncommercial purpose: personal and hobby use, filming your own league or club, schools, charities. Commercial
+use, such as selling processed footage or building this into a paid product or service, isn't covered. Ask
+the author if you want to do that.
+
+Third-party pieces keep their own licenses: [Ultralytics YOLO](https://github.com/ultralytics/ultralytics)
+(AGPL-3.0), ffmpeg (LGPL/GPL), and the Insta360 Media SDK (Insta360's SDK terms; it isn't included in this
+repository, and each user applies for their own copy).
